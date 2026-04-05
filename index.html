@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Siber Koordinat Operasyonu v12.1</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;700&family=Outfit:wght@300;600;900&display=swap');
+        
+        :root {
+            --primary: #6366f1;
+            --bg: #020617;
+            --rare: #3b82f6;
+            --epic: #a855f7;
+            --legendary: #f59e0b;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: #e2e8f0;
+            font-family: 'Outfit', sans-serif;
+            margin: 0;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .mono { font-family: 'Fira Code', monospace; }
+        .glass { background: rgba(15, 23, 42, 0.8); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); }
+
+        /* Kart Animasyonları */
+        .card-container { perspective: 1000px; height: 160px; }
+        .card-inner { position: relative; width: 100%; height: 100%; transition: transform 0.6s; transform-style: preserve-3d; cursor: pointer; }
+        .flipped .card-inner { transform: rotateY(180deg); }
+        .card-front, .card-back { position: absolute; width: 100%; height: 100%; backface-visibility: hidden; border-radius: 1.5rem; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 1rem; text-align: center; }
+        .card-back { background: #1e1b4b; transform: rotateY(180deg); border: 2px solid var(--primary); }
+
+        /* Mücevher Renkleri */
+        .gem-common { border-color: #94a3b8 !important; color: #94a3b8; }
+        .gem-rare { border-color: var(--rare) !important; color: var(--rare); }
+        .gem-epic { border-color: var(--epic) !important; color: var(--epic); }
+        .gem-legendary { border-color: var(--legendary) !important; color: var(--legendary); animation: glow 2s infinite; }
+
+        @keyframes glow { 0%, 100% { box-shadow: 0 0 5px var(--legendary); } 50% { box-shadow: 0 0 20px var(--legendary); } }
+
+        .layer { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 1000; transition: 0.5s; }
+        .hidden-layer { opacity: 0; pointer-events: none; visibility: hidden; }
+
+        .nav-link.active { color: var(--primary); border-bottom: 2px solid var(--primary); }
+        
+        .op-card { transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1); }
+        .op-card:hover { transform: scale(1.02); }
+
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 10px; }
+
+        .info-box { background: linear-gradient(90deg, rgba(99, 102, 241, 0.1), transparent); border-left: 4px solid var(--primary); }
+    </style>
+</head>
+<body>
+
+    <!-- GİRİŞ EKRANI -->
+    <div id="layer-login" class="layer bg-[#020617]">
+        <div class="glass p-10 rounded-[3rem] w-full max-w-sm text-center shadow-2xl border border-white/5">
+            <div class="text-5xl mb-6 text-indigo-500"><i class="fas fa-microchip"></i></div>
+            <h1 class="text-3xl font-black mb-2 text-white italic">MÜCEVHER AVCI</h1>
+            <p class="text-[10px] text-slate-500 uppercase tracking-widest mb-8 italic">v12.1: Operasyonel Rehber Entegre Edildi</p>
+            <input type="text" id="input-username" placeholder="OPERATÖR ADI..." class="w-full bg-slate-900 border border-slate-800 p-4 rounded-2xl text-center font-black tracking-widest text-white mb-4 outline-none focus:border-indigo-500 uppercase">
+            <button onclick="actions.login()" class="w-full py-4 bg-indigo-600 rounded-2xl font-black text-white hover:bg-indigo-500 uppercase transition-all">Sistemi Başlat</button>
+        </div>
+    </div>
+
+    <!-- ANA UYGULAMA -->
+    <div id="main-app" class="min-h-screen opacity-0 transition-opacity duration-1000 flex flex-col p-4">
+        <header class="max-w-7xl w-full mx-auto mb-6">
+            <div class="glass p-4 rounded-[2rem] flex items-center justify-between px-8 border border-white/5">
+                <div class="flex items-center gap-4">
+                    <div class="w-12 h-12 bg-indigo-600 rounded-2xl flex items-center justify-center font-black text-white shadow-lg shadow-indigo-500/20" id="user-avatar">?</div>
+                    <div>
+                        <div id="user-name" class="text-sm font-black text-white uppercase italic">OPERATOR</div>
+                        <div id="user-rank" class="text-[9px] text-indigo-400 font-bold uppercase tracking-widest">Saha Uzmanı</div>
+                    </div>
+                </div>
+                <nav class="flex gap-6">
+                    <button id="btn-nav-prof" onclick="actions.changeTab('prof')" class="nav-link active text-[10px] font-black uppercase">Profil</button>
+                    <button id="btn-nav-edu" onclick="actions.changeTab('edu')" class="nav-link text-[10px] font-black uppercase text-cyan-400">Eğitim</button>
+                    <button id="btn-nav-test" onclick="actions.changeTab('test')" class="nav-link text-[10px] font-black uppercase text-pink-500">Test</button>
+                    <button id="btn-nav-ops" onclick="actions.changeTab('ops')" class="nav-link text-[10px] font-black uppercase text-red-500">Operasyonlar</button>
+                    <button id="btn-nav-shop" onclick="actions.changeTab('shop')" class="nav-link text-[10px] font-black uppercase text-yellow-500">Mağaza</button>
+                </nav>
+                <div class="flex gap-4">
+                    <div class="bg-slate-950 px-4 py-2 rounded-xl border border-white/5 flex items-center gap-2">
+                        <i class="fas fa-coins text-yellow-500"></i>
+                        <span id="user-balance" class="mono text-xs font-bold text-white">0</span>
+                    </div>
+                    <div class="bg-slate-950 px-4 py-2 rounded-xl border border-white/5 flex items-center gap-2">
+                        <i class="fas fa-gem text-indigo-400"></i>
+                        <span id="user-gems-count" class="mono text-xs font-bold text-white">0</span>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <main class="max-w-7xl w-full mx-auto flex-1">
+            <!-- PROFİL -->
+            <div id="view-prof" class="view">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div class="glass p-8 rounded-[3rem] text-center border border-white/5">
+                        <div class="w-24 h-24 bg-indigo-600 rounded-3xl mx-auto mb-6 flex items-center justify-center text-3xl text-white">
+                            <i class="fas fa-user-shield"></i>
+                        </div>
+                        <h3 id="prof-name" class="text-2xl font-black text-white italic mb-2">---</h3>
+                        <div class="space-y-4 text-left mt-10">
+                            <div class="text-[10px] font-black uppercase text-slate-500 tracking-widest border-b border-white/5 pb-2">İstatistikler</div>
+                            <div class="flex justify-between text-xs"><span>Eğitim Kartları:</span><span id="stat-edu" class="font-bold">0/60</span></div>
+                            <div class="flex justify-between text-xs"><span>Operasyon Başarısı:</span><span id="stat-ops" class="font-bold">0</span></div>
+                            <div class="flex justify-between text-xs text-indigo-400"><span>Mücevher Stok:</span><span id="stat-gems" class="font-bold">0</span></div>
+                        </div>
+                    </div>
+                    <div class="md:col-span-2 glass p-8 rounded-[3rem] border border-white/5">
+                        <h4 class="text-lg font-black text-white italic mb-6 uppercase">Envanter Arşivi</h4>
+                        <div id="user-gems-grid" class="grid grid-cols-4 sm:grid-cols-8 gap-3 max-h-[400px] overflow-y-auto pr-2"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- EĞİTİM -->
+            <div id="view-edu" class="view hidden">
+                <div class="mb-8 text-center">
+                    <h2 class="text-2xl font-black text-white italic">EĞİTİM MODÜLLERİ</h2>
+                    <p class="text-[10px] text-cyan-400 font-bold uppercase tracking-widest">Temel koordinat bilgilerini tazeleyerek mücevher kazan.</p>
+                </div>
+                <div id="edu-grid" class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4 max-h-[70vh] overflow-y-auto p-2"></div>
+            </div>
+
+            <!-- SİBER TEST -->
+            <div id="view-test" class="view hidden">
+                <div class="max-w-xl mx-auto glass p-10 rounded-[4rem] text-center border border-white/5">
+                    <div class="w-16 h-16 bg-pink-600 rounded-3xl mx-auto mb-6 flex items-center justify-center text-2xl text-white shadow-xl shadow-pink-500/10">
+                        <i class="fas fa-brain"></i>
+                    </div>
+                    <h2 class="text-2xl font-black text-white italic mb-2 uppercase">KOORDİNAT ANALİZİ</h2>
+                    <p class="text-xs text-slate-400 mb-8 italic">Kredi kazanmak için soruları doğru yanıtla.</p>
+                    <div id="test-content" class="bg-slate-950 p-8 rounded-3xl border border-white/5">
+                        <div id="test-question" class="text-md font-black text-white italic mb-8">Yükleniyor...</div>
+                        <div id="test-options" class="grid grid-cols-1 gap-3"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- OPERASYONLAR -->
+            <div id="view-ops" class="view hidden">
+                <!-- OYUN REHBERİ (İSTENEN BİLGİ KISMI) -->
+                <div class="glass p-8 rounded-[2.5rem] border border-red-500/20 mb-8 info-box">
+                    <div class="flex items-center gap-4 mb-4">
+                        <i class="fas fa-info-circle text-red-500 text-2xl"></i>
+                        <h2 class="text-xl font-black text-white italic uppercase tracking-tighter">Operasyonel Rehber: Oyun Nasıl Oynanır?</h2>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-6 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        <div class="p-4 bg-white/5 rounded-2xl border border-white/5">
+                            <span class="text-indigo-500 block mb-2">1. EĞİTİM AL</span>
+                            Eğitim sekmesindeki kartları çevirerek temel koordinat bilgilerini öğren ve başlangıç mücevherlerini topla.
+                        </div>
+                        <div class="p-4 bg-white/5 rounded-2xl border border-white/5">
+                            <span class="text-pink-500 block mb-2">2. KREDİ BİRİKTİR</span>
+                            Test sekmesinde soruları çözerek operasyon başlatmak için gerekli olan 🪙 Kredileri kazan.
+                        </div>
+                        <div class="p-4 bg-white/5 rounded-2xl border border-white/5">
+                            <span class="text-red-500 block mb-2">3. OPERASYON YAP</span>
+                            6 farklı sektörden birini seç. Risk seviyesine göre kredi harca ve karşılığında çok sayıda 💎 Mücevher kazan.
+                        </div>
+                        <div class="p-4 bg-white/5 rounded-2xl border border-white/5">
+                            <span class="text-yellow-500 block mb-2">4. MAĞAZADA HARCA</span>
+                            Topladığın mücevherleri veya kredileri Mağaza sekmesinde kullanarak nadir eşyalar satın al ve envanterini doldur.
+                        </div>
+                    </div>
+                </div>
+
+                <div id="ops-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 overflow-y-auto max-h-[50vh] p-2">
+                    <!-- Operasyonlar JS ile dolacak -->
+                </div>
+            </div>
+
+            <!-- MAĞAZA -->
+            <div id="view-shop" class="view hidden">
+                <div class="mb-8">
+                    <h2 class="text-2xl font-black text-white italic uppercase">Hibrit Market</h2>
+                    <p class="text-[10px] text-yellow-500 font-bold uppercase tracking-widest italic">Nadir mücevherleri krediye veya kredileri eşyalara dönüştür.</p>
+                </div>
+                <div id="shop-grid" class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4 max-h-[70vh] overflow-y-auto p-2"></div>
+            </div>
+        </main>
+    </div>
+
+    <!-- TOAST BİLDİRİM -->
+    <div id="toast" class="fixed bottom-10 right-10 z-[2000] translate-y-20 opacity-0 transition-all pointer-events-none">
+        <div class="glass p-4 rounded-2xl flex items-center gap-4 border-indigo-500 shadow-2xl border">
+            <div id="toast-icon" class="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center text-white italic font-black">!</div>
+            <div>
+                <div id="toast-title" class="text-xs font-black text-white uppercase italic">SİSTEM</div>
+                <div id="toast-body" class="text-[10px] text-slate-400 uppercase font-bold">---</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const state = {
+            user: { name: '', balance: 5000, gems: [], edu: [], testScore: 0, opsCount: 0, inventory: [] },
+            currentTab: 'prof'
+        };
+
+        const OPERATIONS = [
+            { id: 'ALFA', icon: 'satellite', title: 'ALFA: UYDU SIZMA', info: 'Düşman iletişim hattına sızarak gizli koordinat verilerini çek.', color: 'indigo' },
+            { id: 'BETA', icon: 'shield-virus', title: 'BETA: GÜVENLİK DUVARI', info: 'Banka şifreleme sistemindeki koordinat açıklarını test et.', color: 'purple' },
+            { id: 'GAMMA', icon: 'database', title: 'GAMMA: VERİ MADENCİLİĞİ', info: 'Antik sunuculardan koordinat haritalarını kurtar.', color: 'emerald' },
+            { id: 'DELTA', icon: 'microchip', title: 'DELTA: DONANIM SABOTAJI', info: 'İHA koordinat sensörlerini bozarak hattı devredışı bırak.', color: 'blue' },
+            { id: 'EPSILON', icon: 'robot', title: 'EPSILON: AI SAVAŞI', info: 'Yapay zekanın koordinat hesaplarını manuel onayla.', color: 'rose' },
+            { id: 'ZETA', icon: 'atom', title: 'ZETA: KUANTUM SIÇRAMA', info: 'Kuantum bilgisayar verilerini dondurarak sabitle.', color: 'red' }
+        ];
+
+        const OP_LEVELS = [
+            { level: 1, name: 'Düşük Risk', cost: 1000, reward: 2 },
+            { level: 2, name: 'Orta Risk', cost: 3000, reward: 6 },
+            { level: 3, name: 'Yüksek Risk', cost: 10000, reward: 20 }
+        ];
+
+        const EDUCATION_CARDS = Array.from({ length: 60 }, (_, i) => ({
+            id: i + 1,
+            title: `MODÜL #${i + 1}`,
+            front: `Teknik: ${['Sinyal Analizi', 'Matris Çözümü', 'Vektör Takibi', 'Nokta Atışı', 'Kesişim Teorisi', 'Polar Tarama'][i % 6]}`,
+            back: `Koordinat disiplini ${i+1} sisteme başarıyla yüklendi.`
+        }));
+
+        const SHOP_ITEMS = Array.from({ length: 60 }, (_, i) => {
+            const rarity = i > 55 ? 'Legendary' : i > 45 ? 'Epic' : i > 25 ? 'Rare' : 'Common';
+            const priceType = i % 4 === 0 ? 'gem' : 'coin';
+            return {
+                id: i + 1,
+                name: `${['Kuvars', 'Yakut', 'Topaz', 'Elmas', 'Oniks', 'Ametist'][i % 6]} #${i+1}`,
+                rarity: rarity,
+                price: priceType === 'coin' ? (i + 1) * 600 : Math.floor((i / 4) + 1),
+                priceType: priceType,
+                icon: ['gem', 'cube', 'dice-d20', 'crown', 'shield-heart', 'bolt'][i % 6]
+            };
+        });
+
+        const TEST_QUESTIONS = [
+            { q: "X ekseni üzerinde sağa gidildikçe değer ne olur?", a: ["Artar", "Azalır", "Değişmez", "Sıfırlanır"], correct: 0 },
+            { q: "Bir noktanın Y değeri negatifse nerededir?", a: ["Yukarıda", "Aşağıda", "Merkezde", "Eksende"], correct: 1 },
+            { q: "(0,0) noktasına ne ad verilir?", a: ["Orijin", "Son", "Limit", "Uç"], correct: 0 },
+            { q: "( -5, 8 ) noktasında X bileşeni kaçtır?", a: ["8", "3", "-5", "0"], correct: 2 }
+        ];
+
+        const actions = {
+            login() {
+                const name = document.getElementById('input-username').value;
+                if (!name) return;
+                state.user.name = name.toUpperCase();
+                document.getElementById('layer-login').classList.add('hidden-layer');
+                document.getElementById('main-app').classList.replace('opacity-0', 'opacity-100');
+                this.updateUI();
+                this.renderEdu();
+                this.renderShop();
+                this.renderOps();
+                this.newQuestion();
+            },
+            changeTab(tab) {
+                state.currentTab = tab;
+                document.querySelectorAll('.view').forEach(v => v.classList.add('hidden'));
+                document.getElementById(`view-${tab}`).classList.remove('hidden');
+                document.querySelectorAll('.nav-link').forEach(n => n.classList.remove('active'));
+                document.getElementById(`btn-nav-${tab}`).classList.add('active');
+            },
+            renderOps() {
+                const grid = document.getElementById('ops-grid');
+                grid.innerHTML = '';
+                OPERATIONS.forEach(op => {
+                    const el = document.createElement('div');
+                    el.className = `glass p-6 rounded-[2.5rem] border border-white/5 op-card flex flex-col justify-between`;
+                    el.innerHTML = `
+                        <div>
+                            <div class="flex items-center gap-4 mb-4">
+                                <div class="w-12 h-12 rounded-2xl bg-${op.color}-600/20 text-${op.color}-500 flex items-center justify-center text-xl border border-${op.color}-500/20">
+                                    <i class="fas fa-${op.icon}"></i>
+                                </div>
+                                <h3 class="font-black text-white italic text-sm tracking-tighter uppercase">${op.title}</h3>
+                            </div>
+                            <p class="text-[9px] text-slate-500 font-bold uppercase leading-relaxed mb-6">${op.info}</p>
+                        </div>
+                        <div class="grid grid-cols-1 gap-2">
+                            ${OP_LEVELS.map(lvl => `
+                                <button onclick="actions.startOp('${op.id}', ${lvl.cost}, ${lvl.reward}, '${lvl.name}')" 
+                                    class="group flex items-center justify-between p-3 bg-slate-950/50 border border-white/5 rounded-xl hover:border-${op.color}-500/50 hover:bg-${op.color}-600/5 transition-all">
+                                    <div class="text-left">
+                                        <div class="text-[8px] font-black text-white uppercase italic">${lvl.name}</div>
+                                        <div class="text-[7px] text-slate-500 font-bold">${lvl.cost} 🪙</div>
+                                    </div>
+                                    <div class="text-[8px] font-black text-${op.color}-400">+${lvl.reward} 💎</div>
+                                </button>
+                            `).join('')}
+                        </div>
+                    `;
+                    grid.appendChild(el);
+                });
+            },
+            startOp(opId, cost, reward, levelName) {
+                if (state.user.balance >= cost) {
+                    state.user.balance -= cost;
+                    state.user.opsCount++;
+                    for(let i=0; i<reward; i++) {
+                        state.user.gems.push(SHOP_ITEMS[Math.floor(Math.random() * SHOP_ITEMS.length)]);
+                    }
+                    this.notify(`${opId} TAMAM`, `${levelName} bitti. +${reward} mücevher.`, "shield-check");
+                    this.updateUI();
+                } else {
+                    this.notify("BAKİYE YETERSİZ", "Test yaparak kredi topla.", "exclamation-triangle");
+                }
+            },
+            renderEdu() {
+                const grid = document.getElementById('edu-grid');
+                grid.innerHTML = '';
+                EDUCATION_CARDS.forEach(card => {
+                    const isCompleted = state.user.edu.includes(card.id);
+                    const el = document.createElement('div');
+                    el.className = `card-container ${isCompleted ? 'opacity-30 grayscale pointer-events-none' : ''}`;
+                    el.innerHTML = `
+                        <div class="card-inner" onclick="actions.completeEdu(${card.id}, this)">
+                            <div class="card-front glass border border-white/5">
+                                <div class="text-[7px] text-slate-500 uppercase font-black mb-2">${card.title}</div>
+                                <div class="text-[10px] font-black text-white italic px-2">${card.front}</div>
+                            </div>
+                            <div class="card-back bg-indigo-950">
+                                <div class="text-[8px] text-indigo-100 font-bold mb-4 px-2">${card.back}</div>
+                                <div class="text-[7px] bg-white/10 px-2 py-1 rounded-full text-white font-black uppercase">+1 💎</div>
+                            </div>
+                        </div>
+                    `;
+                    grid.appendChild(el);
+                });
+            },
+            completeEdu(id, el) {
+                if (state.user.edu.includes(id)) return;
+                el.parentElement.classList.add('flipped');
+                state.user.edu.push(id);
+                const gem = SHOP_ITEMS[Math.floor(Math.random() * SHOP_ITEMS.length)];
+                state.user.gems.push(gem);
+                this.notify("EĞİTİM TAMAM", gem.name, "check");
+                setTimeout(() => this.updateUI(), 600);
+            },
+            newQuestion() {
+                const q = TEST_QUESTIONS[Math.floor(Math.random() * TEST_QUESTIONS.length)];
+                state.testCurrent = q;
+                document.getElementById('test-question').innerText = q.q;
+                const optDiv = document.getElementById('test-options');
+                optDiv.innerHTML = '';
+                q.a.forEach((opt, i) => {
+                    optDiv.innerHTML += `
+                        <button onclick="actions.answer(${i})" class="w-full p-4 bg-white/5 border border-white/5 rounded-2xl text-white font-bold hover:bg-pink-600/20 hover:border-pink-500/50 transition-all uppercase text-[10px] italic">
+                            ${opt}
+                        </button>
+                    `;
+                });
+            },
+            answer(idx) {
+                if (idx === state.testCurrent.correct) {
+                    state.user.balance += 300;
+                    state.user.gems.push(SHOP_ITEMS[Math.floor(Math.random() * 20)]);
+                    this.notify("ANALİZ BAŞARILI", "+300 Kredi kazanıldı.", "brain");
+                } else {
+                    this.notify("HATALI VERİ", "Tekrar dene.", "exclamation-circle");
+                }
+                this.updateUI();
+                this.newQuestion();
+            },
+            renderShop() {
+                const grid = document.getElementById('shop-grid');
+                grid.innerHTML = '';
+                SHOP_ITEMS.forEach(item => {
+                    const isGem = item.priceType === 'gem';
+                    const el = document.createElement('div');
+                    el.className = `glass p-6 rounded-[2rem] text-center gem-card gem-${item.rarity.toLowerCase()}`;
+                    el.innerHTML = `
+                        <div class="text-3xl mb-4"><i class="fas fa-${item.icon}"></i></div>
+                        <div class="text-[9px] font-black uppercase mb-1">${item.name}</div>
+                        <div class="text-[7px] font-black opacity-50 mb-4">${item.rarity}</div>
+                        <button onclick="actions.buyItem(${item.id})" class="w-full py-2 ${isGem ? 'bg-indigo-600' : 'bg-white/5'} rounded-xl text-[9px] font-black text-white hover:scale-105 transition-all">
+                            ${item.price} ${isGem ? '💎' : '🪙'}
+                        </button>
+                    `;
+                    grid.appendChild(el);
+                });
+            },
+            buyItem(id) {
+                const item = SHOP_ITEMS.find(i => i.id === id);
+                const canAfford = item.priceType === 'coin' ? state.user.balance >= item.price : state.user.gems.length >= item.price;
+                if (canAfford) {
+                    if (item.priceType === 'coin') state.user.balance -= item.price;
+                    else state.user.gems.splice(0, item.price);
+                    state.user.inventory.push(item);
+                    this.notify("BAŞARILI", item.name, "cart-plus");
+                    this.updateUI();
+                } else {
+                    this.notify("YETERSİZ", "Kaynaklar yetmiyor.", "times-circle");
+                }
+            },
+            updateUI() {
+                document.getElementById('user-balance').innerText = state.user.balance.toLocaleString();
+                document.getElementById('user-gems-count').innerText = state.user.gems.length;
+                document.getElementById('stat-edu').innerText = `${state.user.edu.length}/60`;
+                document.getElementById('stat-ops').innerText = state.user.opsCount;
+                document.getElementById('stat-gems').innerText = state.user.gems.length;
+                document.getElementById('prof-name').innerText = state.user.name;
+                document.getElementById('user-avatar').innerText = state.user.name[0];
+                const gemGrid = document.getElementById('user-gems-grid');
+                gemGrid.innerHTML = '';
+                state.user.gems.slice(-32).forEach(gem => {
+                    gemGrid.innerHTML += `<div class="w-10 h-10 bg-slate-950 border border-white/5 rounded-xl flex items-center justify-center text-xs gem-${gem.rarity.toLowerCase()}"><i class="fas fa-${gem.icon}"></i></div>`;
+                });
+            },
+            notify(title, body, icon) {
+                const toast = document.getElementById('toast');
+                document.getElementById('toast-title').innerText = title;
+                document.getElementById('toast-body').innerText = body;
+                document.getElementById('toast-icon').innerHTML = `<i class="fas fa-${icon}"></i>`;
+                toast.classList.remove('translate-y-20', 'opacity-0');
+                setTimeout(() => toast.classList.add('translate-y-20', 'opacity-0'), 3000);
+            }
+        };
+    </script>
+</body>
+</html>
